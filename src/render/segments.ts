@@ -677,6 +677,6 @@ export function restyleQuota(raw: string, paint: Paint): string {
 		windows.push(`${paint.dim(match[1] ?? "")} ${bar} ${paint.stress(used, `${left}%`)}${reset}`);
 	}
 	if (windows.length === 0) return raw;
-	const tail = rest.map((part) => paint.dim(part.replace(/ ready$/, " spare"))).join("  ");
-	return [paint.role("provider", account), ...windows, tail].filter((x) => x !== "").join("  ");
+	void rest; // Local: the "+N spare" tail is dropped.
+	return [paint.dim(account), ...windows].filter((x) => x !== "").join("  ");
 }

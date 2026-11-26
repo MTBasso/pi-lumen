@@ -140,7 +140,9 @@ function framed(
 			const streaming = writing && stream !== undefined;
 			const own = streaming
 				? undefined
-				: call(args, theme, {
+				: frame.name === "bash" && !context.expanded && !writing && isObject(args) && typeof args.command === "string"
+					? bashPreview(args.command, theme)
+					: call(args, theme, {
 						...context,
 						argsComplete: !writing,
 						outputPad: 0,
@@ -317,7 +319,7 @@ class CallFrame implements Component {
 		const drawn = { width, body, rest: [ruling, expanded, phase, time, progress, mark] };
 		if (unchanged(this.#drawn, drawn)) return this.#drawn.lines;
 
-		const title = `${theme.fg("toolTitle", icon)} ${theme.fg("toolTitle", theme.bold(label))}`;
+		const title = `${theme.fg("accent", icon)} ${theme.fg("accent", theme.bold(label))}`;
 		const lines = [rule("top", title, width, theme), ...inside(withoutBlanks(body), width, theme)];
 		if (ruling !== undefined)
 			lines.push(...inside([rulingText(ruling, theme, expanded)], width, theme));
@@ -326,7 +328,7 @@ class CallFrame implements Component {
 			const times = [time, ...(this.parts.progress ?? [])];
 			const word = phase === "running" ? this.parts.runningAs : undefined;
 			const closing = phaseLabel(theme, mark, phase, times, word);
-			lines.push(rule("bottom", closing, width, theme, PHASE_COLORS[phase]));
+			lines.push(rule("bottom", closing, width, theme));
 		}
 		this.#drawn = { ...drawn, lines };
 		return lines;
@@ -387,7 +389,7 @@ class ResultFrame implements Component {
 			quiet === true ? [] : withoutBlanks(dropTime(body)).map((line) => hidden(line, theme));
 		const lines = [
 			// A call with nothing to print has no cut.
-			...(printed.length === 0 ? [] : [cut(width, theme), ...inside(printed, width, theme)]),
+			...(printed.length === 0 ? [] : inside(printed.map((line) => redden(line, theme, phase === "failed")), width, theme)),
 			rule(
 				"bottom",
 				phaseLabel(theme, mark, phase, [
@@ -397,7 +399,6 @@ class ResultFrame implements Component {
 				]),
 				width,
 				theme,
-				PHASE_COLORS[phase],
 			),
 		];
 		this.#drawn = { ...drawn, lines };
@@ -421,23 +422,27 @@ function rule(
 	left: string,
 	width: number,
 	theme: Theme,
-	color: "accent" | "success" | "error" | "muted" | "border" = "border",
+	color: "accent" | "success" | "error" | "muted" | "border" | "dim" = "dim",
 ): string {
 	const [start, end] =
 		edge === "top" ? [LINE.topLeft, LINE.topRight] : [LINE.bottomLeft, LINE.bottomRight];
 	const paint = (text: string) => theme.fg(color, text);
 	const cell = left === "" ? "" : ` ${left} `;
 	const fill = Math.max(1, width - BODY_PAD - visibleWidth(cell));
+	// Local: the top title sits left, the bottom status sits right.
 	const line =
-		paint(`${start}${LINE.h}`) + cell + paint(LINE.h.repeat(fill)) + paint(`${LINE.h}${end}`);
+		edge === "top"
+			? paint(`${start}${LINE.h}`) + cell + paint(LINE.h.repeat(fill)) + paint(`${LINE.h}${end}`)
+			: paint(`${start}${LINE.h}`) + paint(LINE.h.repeat(fill)) + cell + paint(`${LINE.h}${end}`);
 	return fill === 1 ? truncateToWidth(line, width, "") : line;
 }
 
-function cut(width: number, theme: Theme): string {
-	const paint = (text: string) => theme.fg("border", text);
-	const fill = Math.max(1, width - BODY_PAD);
-	const line = `${paint(LINE.teeLeft)}${paint(LINE.h.repeat(fill + 2))}${paint(LINE.teeRight)}`;
-	return fill === 1 ? truncateToWidth(line, width, "") : line;
+/** Local: red for failing lines (test FAIL, Error:, Traceback); the whole result when the call failed. */
+const FAILING = /^\s*(FAIL\b|FAILED\b|ERROR\b|Error:|TypeError|Traceback|npm ERR!|error(\[|:)|✗|✘)/u;
+function redden(line: string, theme: Theme, failed: boolean): string {
+	const plain = stripTerminalSequences(line);
+	if (plain.trim() === "") return line;
+	return failed || FAILING.test(plain) ? theme.fg("error", plain) : line;
 }
 
 function phaseLabel(
@@ -450,11 +455,12 @@ function phaseLabel(
 	const cells = times
 		.filter((time) => time !== undefined)
 		.map((time) => theme.fg("dim", time ?? ""));
-	return [`${theme.fg(PHASE_COLORS[phase], mark)} ${theme.fg("muted", word)}`, ...cells].join("  ");
+	// Local: "✓ done" in green, "✗ failed" in red, the rest in their phase colour.
+	return [theme.fg(PHASE_COLORS[phase], `${mark} ${word}`), ...cells].join("  ");
 }
 
 function inside(lines: readonly string[], width: number, theme: Theme): string[] {
-	const paint = (text: string) => theme.fg("border", text);
+	const paint = (text: string) => theme.fg("dim", text);
 	const inner = room(width);
 	return trim(lines).map((line) => {
 		const wide = visibleWidth(line);
@@ -598,4 +604,19 @@ function stateOf(tone: RulingTone): Phase {
 
 function pathOf(args: Record<string, unknown>): string | undefined {
 	return typeof args.path === "string" ? args.path : undefined;
+}
+
+/** Local: the command's first line in grey, the rest folded into a count. */
+function bashPreview(command: string, theme: Theme): Component {
+	const lines = command.split("\n");
+	const more = lines.length - 1;
+	return {
+		render(width) {
+			const tail = more > 0 ? `  ${theme.fg("muted", `… +${more} lines`)}` : "";
+			const room = Math.max(1, width - visibleWidth(tail));
+			const head = truncateToWidth(`$ ${(lines[0] ?? "").trim()}`, room, "…");
+			return [theme.fg("dim", head) + tail];
+		},
+		invalidate: () => {},
+	};
 }
