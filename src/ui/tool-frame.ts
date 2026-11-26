@@ -37,7 +37,7 @@ const PHASE_COLORS = {
 	done: "success",
 	failed: "error",
 } as const;
-const BODY_PAD = 4;
+const BODY_PAD = 2;
 const COLLAPSED_ARGS_CHARS = 100;
 const RESULT_PREVIEW_LINES = 10;
 
@@ -424,16 +424,14 @@ function rule(
 	theme: Theme,
 	color: "accent" | "success" | "error" | "muted" | "border" | "dim" = "dim",
 ): string {
-	const [start, end] =
-		edge === "top" ? [LINE.topLeft, LINE.topRight] : [LINE.bottomLeft, LINE.bottomRight];
 	const paint = (text: string) => theme.fg(color, text);
 	const cell = left === "" ? "" : ` ${left} `;
-	const fill = Math.max(1, width - BODY_PAD - visibleWidth(cell));
-	// Local: the top title sits left, the bottom status sits right.
+	const fill = Math.max(1, width - 2 - visibleWidth(cell));
+	// Local: hairlines only, no corners. The top title sits left, the bottom status sits right.
 	const line =
 		edge === "top"
-			? paint(`${start}${LINE.h}`) + cell + paint(LINE.h.repeat(fill)) + paint(`${LINE.h}${end}`)
-			: paint(`${start}${LINE.h}`) + paint(LINE.h.repeat(fill)) + cell + paint(`${LINE.h}${end}`);
+			? paint(LINE.h) + cell + paint(LINE.h.repeat(fill + 1))
+			: paint(LINE.h.repeat(fill + 1)) + cell + paint(LINE.h);
 	return fill === 1 ? truncateToWidth(line, width, "") : line;
 }
 
@@ -460,13 +458,12 @@ function phaseLabel(
 }
 
 function inside(lines: readonly string[], width: number, theme: Theme): string[] {
-	const paint = (text: string) => theme.fg("dim", text);
+	void theme;
 	const inner = room(width);
+	// Local: no side walls, just an indent.
 	return trim(lines).map((line) => {
-		const wide = visibleWidth(line);
-		const text = wide > inner ? truncateToWidth(line, inner, CUT, true) : line;
-		const pad = " ".repeat(Math.max(0, inner - (wide > inner ? visibleWidth(text) : wide)));
-		return `${paint(LINE.v)} ${text}${pad} ${paint(LINE.v)}`;
+		const text = visibleWidth(line) > inner ? truncateToWidth(line, inner, CUT, true) : line;
+		return `  ${text}`;
 	});
 }
 
