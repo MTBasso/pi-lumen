@@ -93,16 +93,39 @@ export class HeaderComponent implements Component {
 			this.#source.lastVisit(),
 			github,
 		);
+		const style = this.#source.style();
 		const lines =
-			width < MIN_CARD || this.#source.style() === "compact"
-				? this.#compact(width, notes)
-				: this.#card(width, notes);
+			style === "hairline"
+				? this.#hairline(width, notes)
+				: width < MIN_CARD || style === "compact"
+					? this.#compact(width, notes)
+					: this.#card(width, notes);
 		this.#drawn = { width, at: now, github, lines };
 		return lines;
 	}
 
 	invalidate(): void {
 		this.#drawn = undefined;
+	}
+
+	/** Local: one rule with the name and where you are, then only what changed since the last visit. */
+	#hairline(width: number, notes: readonly StartNote[]): string[] {
+		const screen = this.#screen;
+		const paint = screen.paint();
+		const snapshot = screen.snapshot();
+		const rule = paint.dim("─");
+		const left = ` ${paint.bold(paint.role("brand", GLYPH.pi))} ${paint.dim(`pi ${snapshot.version}`)} `;
+		const where = this.#segments(["path", "branch"], paint);
+		const right = where === "" ? "" : ` ${where} `;
+		const fill = Math.max(1, width - 2 - visibleWidth(left) - visibleWidth(right));
+		const top = `${rule}${left}${paint.dim("─".repeat(fill))}${right}${rule}`;
+		const shown = notes.slice(0, NOTES).map((note) => {
+			const detail = note.detail === undefined ? "" : `  ${paint.dim(note.detail)}`;
+			return `  ${paint.raw(note.color, note.mark)} ${paint.text(note.text)}${detail}`;
+		});
+		return [top, ...shown, ""].map((line) =>
+			visibleWidth(line) > width ? truncateToWidth(line, width, CUT) : line,
+		);
 	}
 
 	#card(width: number, notes: readonly StartNote[]): string[] {

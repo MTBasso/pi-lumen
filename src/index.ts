@@ -50,6 +50,7 @@ import {
 } from "./settings.ts";
 import { applyCursor, LookEditor } from "./ui/editor.ts";
 import { FooterComponent, StripComponent } from "./ui/footer.ts";
+import { DOT_WAVE } from "./render/tools.ts";
 import { HARNESS_VERSION, HeaderComponent, type LoadedCounts } from "./ui/header.ts";
 import { OutputView, outputsOf } from "./ui/outputs.ts";
 import { framePiEntries } from "./ui/pi-entries.ts";
@@ -173,6 +174,11 @@ export const look = defineFeature({
 				placement: "aboveEditor",
 			});
 			installEditor(ctx, screen, live, scope);
+			// Local: the dot wave, in the accent colour, wherever pi shows that it is working.
+			ctx.ui.setWorkingIndicator({
+				frames: DOT_WAVE.map((frame) => ctx.ui.theme.fg("accent", frame)),
+				intervalMs: 110,
+			});
 			// A new session in the same pi is not a return to the folder.
 			if (!visited) {
 				visited = true;
@@ -201,6 +207,7 @@ export const look = defineFeature({
 				ctx.ui.setHeader(undefined);
 				ctx.ui.setEditorComponent(undefined);
 				ctx.ui.setWorkingMessage();
+				ctx.ui.setWorkingIndicator();
 			}
 			if (live.tui !== undefined) applyCursor(live.tui, "block");
 			live.ctx = undefined;

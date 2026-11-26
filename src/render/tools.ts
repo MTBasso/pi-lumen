@@ -83,22 +83,21 @@ interface Motion {
 	stepMs: number;
 }
 
-/** A clock outline for every hour, from twelve round to eleven. */
-const CLOCK = [0xf1456, ...Array.from({ length: 11 }, (_, hour) => 0xf144b + hour)].map((code) =>
-	String.fromCodePoint(code),
-);
+/** Local: one spinner for every phase, the dot wave. */
+export const DOT_WAVE = ["⠁⠂⠄", "⠂⠄⡀", "⠄⡀⢀", "⡀⢀⠠", "⢀⠠⠐", "⠠⠐⠈", "⠐⠈⠁", "⠈⠁⠂"];
+const WAVE: Motion = { frames: DOT_WAVE, stepMs: 110 };
 
 const MOTIONS: Record<IconSet, Partial<Record<CallPhase, Motion>>> = {
 	nerd: {
 		// The same spinner as an agent writing, in every font a Nerd Font is built on.
-		writing: { frames: SPIN.braille, stepMs: 100 },
-		waiting: { frames: ["\u{f251}", "\u{f252}", "\u{f253}"], stepMs: 400 }, // nf-fa-hourglass_start..end
-		running: { frames: CLOCK, stepMs: 110 }, // nf-md-clock_time_*_outline
+		writing: WAVE,
+		waiting: WAVE,
+		running: WAVE,
 	},
 	unicode: {
-		writing: { frames: SPIN.braille, stepMs: 100 },
-		waiting: { frames: SPIN.hourglass, stepMs: 500 },
-		running: { frames: SPIN.quadrants, stepMs: 150 },
+		writing: WAVE,
+		waiting: WAVE,
+		running: WAVE,
 	},
 	ascii: {
 		running: { frames: SPIN.ascii, stepMs: 150 },

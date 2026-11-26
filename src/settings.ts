@@ -10,7 +10,7 @@ import type { SlotName } from "./ui/screen.ts";
 
 export const SECTIONS = ["Appearance"];
 
-export type HeaderStyle = "card" | "compact";
+export type HeaderStyle = "card" | "compact" | "hairline";
 export type CursorStyle = "block" | "bar" | "underline";
 
 /** The line above the editor: how long the agent has worked, and the last call that finished. */
@@ -44,7 +44,7 @@ export const SLOTS: Record<SlotName, readonly SegmentId[]> = {
 
 export const SEPARATOR = "  ";
 export const cursor: CursorStyle = "bar";
-export const header: HeaderStyle = "card";
+export const header: HeaderStyle = "hairline";
 export const pathLength = 40;
 export const gaugeCells = 8;
 export const labels = true;
