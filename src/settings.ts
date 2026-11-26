@@ -13,8 +13,6 @@ export const SECTIONS = ["Appearance"];
 export type HeaderStyle = "card" | "compact";
 export type CursorStyle = "block" | "bar" | "underline";
 
-const PERMISSION_MODE: SegmentId = "status:pi-ask-permission:mode";
-
 /** The line above the editor: how long the agent has worked, and the last call that finished. */
 export const strip: readonly SegmentId[] = ["elapsed"];
 /** The other side of that line, or a line of its own under it when it does not fit. */
@@ -24,11 +22,11 @@ export const topLeft: readonly SegmentId[] = ["branch", "path"];
 /** Where you are. */
 export const topRight: readonly SegmentId[] = [];
 /** How what you type is handled, and who does the work. */
-export const bottomLeft: readonly SegmentId[] = [PERMISSION_MODE, "model", "effort"];
+export const bottomLeft: readonly SegmentId[] = [];
 /** How full the context is. */
 export const bottomRight: readonly SegmentId[] = ["context"];
 /** Speed, a cache warning when it matters, and what other packages report. */
-export const below: readonly SegmentId[] = ["cache", "statuses"];
+export const below: readonly SegmentId[] = ["model", "effort", "cache", "statuses"];
 /** The plan's quota: what each window spent, and when it resets. */
 export const belowRight: readonly SegmentId[] = ["status:multi-account-quota", "quota"];
 

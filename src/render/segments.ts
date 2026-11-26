@@ -267,14 +267,14 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 	effort: {
 		priority: 80,
 		describe: "how hard the model thinks, as a meter that warms with the level",
-		render: ({ snapshot, glyphs, paint }) => {
+		render: ({ snapshot, paint }) => {
 			if (snapshot.model?.reasoning !== true) return undefined;
 			const level = snapshot.thinking ?? "off";
 			const reached = EFFORT_LEVELS.indexOf(level as (typeof EFFORT_LEVELS)[number]);
-			const meter = EFFORT_LEVELS.map((step, index) => {
-				const bar = glyphs.levels[index] ?? "|";
-				return index <= reached ? paint.effort(step, bar) : paint.dim(bar);
-			}).join("");
+			// Local: same ━/─ gauge as quota and context, warming with the level.
+			const meter = EFFORT_LEVELS.map((step, index) =>
+				index <= reached ? paint.effort(step, "━") : paint.dim("─"),
+			).join("");
 			const label = level === "off" ? paint.dim(level) : paint.effort(level, level);
 			return { text: `${meter} ${label}`, compact: meter };
 		},
@@ -499,9 +499,9 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 		render: ({ snapshot, glyphs, paint, options }) => {
 			const texts = [...snapshot.statuses]
 				.filter(([key]) => !options.claimed.has(key))
-				.map(([, text]) => text);
+				.map(([, text]) => unboxStatus(text));
 			if (texts.length === 0) return undefined;
-			const icon = glyphs.plug === "" ? "" : `${paint.dim(glyphs.plug)} `;
+			const icon = "";
 			return {
 				text: `${icon}${texts.join("  ")}`,
 				compact: `${icon}${texts[0] ?? ""}`,
@@ -560,7 +560,7 @@ export function renderSegments(ids: readonly SegmentId[], input: SegmentInput): 
 		if (id.startsWith(STATUS_PREFIX)) {
 			const key = id.slice(STATUS_PREFIX.length);
 			const raw = input.snapshot.statuses.get(key);
-			const text = raw !== undefined && key === "multi-account-quota" ? restyleQuota(raw, input.paint) : raw;
+			const text = raw !== undefined && key === "multi-account-quota" ? restyleQuota(raw, input.paint) : raw === undefined ? raw : unboxStatus(raw);
 			return text === undefined ? [] : [{ text, priority: STATUS_PRIORITY }];
 		}
 		const segment = SEGMENTS[id as BuiltinSegment];
@@ -640,6 +640,14 @@ function speedCell(value: number | undefined): string {
 
 function tokenCell(value: number): string {
 	return cell(value === 0 ? UNKNOWN : count(value), CELL.count);
+}
+
+/** Local: drop background colours (and the padding spaces inside them) from other packages' badges. */
+export function unboxStatus(raw: string): string {
+	return raw
+		.replace(/\x1b\[(?:4[0-7]|49|48;[0-9;]+)m/g, "")
+		.replace(/^(\x1b\[[0-9;]*m)* +/, (m) => m.replace(/ +$/, ""))
+		.replace(/ +(\x1b\[[0-9;]*m)*$/, (m) => m.replace(/ +/, ""));
 }
 
 const ANSI = /\x1b\[[0-9;]*m/g;
