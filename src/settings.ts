@@ -20,9 +20,9 @@ export const strip: readonly SegmentId[] = ["elapsed"];
 /** The other side of that line, or a line of its own under it when it does not fit. */
 export const stripRight: readonly SegmentId[] = ["peers"];
 /** After the working spinner on the editor's top edge. */
-export const topLeft: readonly SegmentId[] = ["me", "branch", "session"];
+export const topLeft: readonly SegmentId[] = ["branch", "path"];
 /** Where you are. */
-export const topRight: readonly SegmentId[] = ["path", "host"];
+export const topRight: readonly SegmentId[] = [];
 /** How what you type is handled, and who does the work. */
 export const bottomLeft: readonly SegmentId[] = [PERMISSION_MODE, "model", "effort"];
 /** How full the context is. */

@@ -117,8 +117,13 @@ export class LookEditor extends CustomEditor {
 			this.#framing = false;
 		}
 
-		const paint = this.#screen.paint((text) => this.borderColor(text));
 		const snapshot = this.#screen.snapshot();
+		// Local: the frame is quiet at rest and takes pi's border colour only while the agent works.
+		const resting = this.#screen.paint();
+		const working = snapshot.run?.running === true;
+		const paint = this.#screen.paint((text) =>
+			working ? this.borderColor(text) : resting.dim(text),
+		);
 		const separator = paint.dim(this.#screen.separator());
 		const pieces = (name: SlotName): Piece[] => slotPieces(this.#screen, name, snapshot, paint);
 		const scroll = (arrow: string, hidden: number): Piece[] =>

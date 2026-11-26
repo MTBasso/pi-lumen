@@ -10,7 +10,6 @@ import {
 	cell,
 	count,
 	fitWidth,
-	gauge,
 	latency,
 	money,
 	percent,
@@ -297,11 +296,10 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 				glyphs.context === "" ? "" : `${paint.stress(context.percent, glyphs.context)} `;
 			const icon = `${glyph}${word(options, glyphs.context === "ctx" ? "" : "ctx", paint)}`;
 			const value = paint.stress(context.percent, percent(context.percent));
-			const cells = gauge(context.percent, options.gaugeCells);
-			const bar =
-				options.gaugeCells <= 0
-					? ""
-					: ` ${paint.stress(context.percent, glyphs.fill.repeat(cells.filled))}${paint.dim(glyphs.empty.repeat(cells.empty))}`;
+			// Local: same ━/─ gauge as the quota windows in the footer.
+			const total = 6;
+			const filled = Math.max(0, Math.min(total, Math.round((context.percent / 100) * total)));
+			const bar = ` ${paint.stress(context.percent, "━".repeat(filled))}${paint.dim("─".repeat(total - filled))}`;
 			const size = paint.dim(` ${count(context.tokens)}/${count(context.window)}`);
 			return { text: `${icon}${value}${bar}${size}`, compact: `${icon}${value}` };
 		},
