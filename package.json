@@ -24,6 +24,7 @@
 		"url": "git+https://github.com/MTBasso/pi-lumen.git"
 	},
 	"files": [
+		"index.ts",
 		"src",
 		"themes",
 		"README.md",
