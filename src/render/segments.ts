@@ -248,15 +248,8 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 			const icon = mark(glyphs.model, paint, "provider");
 			if (snapshot.model === undefined) return { text: `${icon}${paint.dim("no model")}` };
 			const name = paint.bold(paint.role("model", snapshot.model.name));
-			const account =
-				snapshot.account === undefined
-					? ""
-					: `${paint.dim("(")}${paint.role("provider", snapshot.account.label)}${paint.dim(")")}`;
-			const provider = `${paint.role("provider", snapshot.model.provider)}${account}${paint.dim("/")}`;
-			return {
-				text: `${icon}${provider}${name}`,
-				compact: account === "" ? `${icon}${name}` : `${icon}${name} ${account}`,
-			};
+			// Local: icon + model name only; provider and account live in the quota gauge.
+			return { text: `${icon}${name}` };
 		},
 	},
 	quota: {
