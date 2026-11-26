@@ -1,8 +1,9 @@
 {
-	"name": "@adeildo/pi-look",
-	"version": "7.1.0",
-	"description": "Pi's start screen, a framed editor and the footer, redrawn around the data that matters and painted only with the theme's colours.",
+	"name": "pi-lumen",
+	"version": "1.0.0",
+	"description": "A colourless-by-default look for pi: hairline tool blocks, a quiet input frame, a gauge footer, and a blue theme. No terminal or multiplexer config required.",
 	"keywords": [
+		"lumen",
 		"pi",
 		"pi-coding-agent",
 		"pi-extension",
@@ -11,31 +12,26 @@
 		"theme",
 		"tui"
 	],
-	"homepage": "https://github.com/felipeadeildo/pi-harness/tree/main/packages/look#readme",
-	"bugs": "https://github.com/felipeadeildo/pi-harness/issues",
+	"homepage": "https://github.com/MTBasso/pi-lumen#readme",
+	"bugs": "https://github.com/MTBasso/pi-lumen/issues",
 	"license": "MIT",
 	"author": {
-		"name": "adeildo",
-		"email": "contato@felipeadeildo.com",
-		"url": "https://github.com/felipeadeildo"
+		"name": "MTBasso",
+		"url": "https://github.com/MTBasso"
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/felipeadeildo/pi-harness.git",
-		"directory": "packages/look"
+		"url": "git+https://github.com/MTBasso/pi-lumen.git"
 	},
 	"files": [
 		"src",
-		"assets/preview.png",
+		"themes",
 		"README.md",
 		"LICENSE"
 	],
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts"
-	},
-	"publishConfig": {
-		"access": "public"
 	},
 	"dependencies": {
 		"@adeildo/pi-kit": "7.1.0",
@@ -50,6 +46,8 @@
 		"extensions": [
 			"./src/index.ts"
 		],
-		"image": "https://raw.githubusercontent.com/felipeadeildo/pi-harness/main/packages/look/assets/preview.png"
+		"themes": [
+			"./themes"
+		]
 	}
 }
