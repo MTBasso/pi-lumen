@@ -466,6 +466,8 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 		render: ({ snapshot, glyphs, paint, options }) => {
 			const hit = snapshot.cacheHit;
 			if (hit === undefined) return undefined;
+			// Local: quiet unless the cache is actually failing; a healthy cache needs no footer space.
+			if (snapshot.cacheWarming || hit >= 50) return undefined;
 			const icon = mark(glyphs.cacheRead, paint, "cache");
 			// Written to the cache and not read from it is the cache warming, not a miss.
 			if (snapshot.cacheWarming)
@@ -576,10 +578,12 @@ export function renderSegments(ids: readonly SegmentId[], input: SegmentInput): 
 
 /** `5h 62% resets in 2h`; the percent carries the color. */
 function quotaWindow(paint: Paint, window: AccountWindow): string {
-	const used = paint.stress(window.used, `${window.used}%`);
-	const reset =
-		window.resetsIn === undefined ? "" : ` ${paint.muted(`resets in ${window.resetsIn}`)}`;
-	return `${paint.dim(window.name)} ${used}${reset}`;
+	const cells = 6;
+	const filled = Math.max(0, Math.min(cells, Math.round((window.used / 100) * cells)));
+	const bar = `${paint.stress(window.used, "━".repeat(filled))}${paint.dim("─".repeat(cells - filled))}`;
+	const used = paint.stress(window.used, `${window.used}%`.padStart(4));
+	const reset = window.resetsIn === undefined ? "" : ` ${paint.muted(`↻${window.resetsIn}`)}`;
+	return `${paint.dim(window.name)} ${bar} ${used}${reset}`;
 }
 
 function joined(...parts: string[]): string {

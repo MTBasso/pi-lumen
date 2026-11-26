@@ -27,8 +27,8 @@ export const topRight: readonly SegmentId[] = ["path", "host"];
 export const bottomLeft: readonly SegmentId[] = [PERMISSION_MODE, "model", "effort"];
 /** How full the context is. */
 export const bottomRight: readonly SegmentId[] = ["context"];
-/** The session: cost, tokens, cache, speeds, and what other packages report. */
-export const below: readonly SegmentId[] = ["cost", "tokens", "cache", "average", "statuses"];
+/** Speed, a cache warning when it matters, and what other packages report. */
+export const below: readonly SegmentId[] = ["average", "cache", "statuses"];
 /** The plan's quota: what each window spent, and when it resets. */
 export const belowRight: readonly SegmentId[] = ["quota"];
 
