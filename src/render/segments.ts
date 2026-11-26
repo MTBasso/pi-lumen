@@ -567,7 +567,9 @@ function roomsPiece(
 export function renderSegments(ids: readonly SegmentId[], input: SegmentInput): Piece[] {
 	return ids.flatMap((id): Piece[] => {
 		if (id.startsWith(STATUS_PREFIX)) {
-			const text = input.snapshot.statuses.get(id.slice(STATUS_PREFIX.length));
+			const key = id.slice(STATUS_PREFIX.length);
+			const raw = input.snapshot.statuses.get(key);
+			const text = raw !== undefined && key === "multi-account-quota" ? restyleQuota(raw, input.paint) : raw;
 			return text === undefined ? [] : [{ text, priority: STATUS_PRIORITY }];
 		}
 		const segment = SEGMENTS[id as BuiltinSegment];
@@ -647,4 +649,36 @@ function speedCell(value: number | undefined): string {
 
 function tokenCell(value: number): string {
 	return cell(value === 0 ? UNKNOWN : count(value), CELL.count);
+}
+
+const ANSI = /\x1b\[[0-9;]*m/g;
+
+/**
+ * Local: pi-multi-account sends `Claude A2 | 5h 83% left/3h37m | 7d 54% left/2d21h | +3 ready`
+ * as one pre-coloured string. Redraw it as `A2  5h ━━━━━─ 83% ↻3h37m  7d …  +3 spare`; anything
+ * that does not parse (another provider family) is passed through untouched.
+ */
+export function restyleQuota(raw: string, paint: Paint): string {
+	const parts = raw.replace(ANSI, "").split(" | ").map((part) => part.trim());
+	if (parts.length < 2) return raw;
+	const account = (parts[0] ?? "").split(/\s+/).at(-1) ?? "";
+	const windows: string[] = [];
+	const rest: string[] = [];
+	for (const part of parts.slice(1)) {
+		const match = /^(\S+) (\d+)% left(?:\/(\S+))?$/.exec(part);
+		if (match === null) {
+			rest.push(part);
+			continue;
+		}
+		const left = Number(match[2]);
+		const used = 100 - left;
+		const cells = 6;
+		const filled = Math.max(0, Math.min(cells, Math.round((left / 100) * cells)));
+		const bar = `${paint.stress(used, "━".repeat(filled))}${paint.dim("─".repeat(cells - filled))}`;
+		const reset = match[3] === undefined ? "" : ` ${paint.muted(`↻${match[3]}`)}`;
+		windows.push(`${paint.dim(match[1] ?? "")} ${bar} ${paint.stress(used, `${left}%`)}${reset}`);
+	}
+	if (windows.length === 0) return raw;
+	const tail = rest.map((part) => paint.dim(part.replace(/ ready$/, " spare"))).join("  ");
+	return [paint.role("provider", account), ...windows, tail].filter((x) => x !== "").join("  ");
 }

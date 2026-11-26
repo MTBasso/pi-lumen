@@ -28,9 +28,9 @@ export const bottomLeft: readonly SegmentId[] = [PERMISSION_MODE, "model", "effo
 /** How full the context is. */
 export const bottomRight: readonly SegmentId[] = ["context"];
 /** Speed, a cache warning when it matters, and what other packages report. */
-export const below: readonly SegmentId[] = ["average", "cache", "statuses"];
+export const below: readonly SegmentId[] = ["cache", "statuses"];
 /** The plan's quota: what each window spent, and when it resets. */
-export const belowRight: readonly SegmentId[] = ["quota"];
+export const belowRight: readonly SegmentId[] = ["status:multi-account-quota", "quota"];
 
 /** The docs fixture draws with the same map. */
 export const SLOTS: Record<SlotName, readonly SegmentId[]> = {
