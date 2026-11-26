@@ -1,6 +1,6 @@
 // Pi's own transcript entries in the harness frame instead of a background. Pi has no hook for
 // drawing them, so this wraps each component's render.
-import { CHANGES_CUT, CHANGES_X, entryFrame, type EntryFrame, GLYPH } from "@adeildo/pi-kit";
+import { CHANGES_CUT, CHANGES_X, type EntryFrame, GLYPH, LINE } from "@adeildo/pi-kit";
 import {
 	BashExecutionComponent,
 	BranchSummaryMessageComponent,
@@ -10,7 +10,7 @@ import {
 	type Theme,
 	UserMessageComponent,
 } from "@earendil-works/pi-coding-agent";
-import { stripTerminalSequences } from "@earendil-works/pi-tui";
+import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 import type { IconSet } from "../render/glyphs.ts";
 import { isBlank } from "./tool-frame.ts";
@@ -180,8 +180,36 @@ export function framed(
 		else lines[0] = lines[0].replace(LABEL, "$2");
 		trim();
 	}
-	const drawn = entryFrame(lines, width, theme, { ...frame, pad: 0 });
+	const drawn = hairFrame(lines, width, theme, frame);
 	drawn[0] = first + drawn[0];
 	drawn[drawn.length - 1] = last + drawn.at(-1);
 	return drawn;
+}
+
+/** Local: no box. A rule on top carrying the label, the text indented under it, a rule below only when there is a status. */
+function hairFrame(
+	body: readonly string[],
+	width: number,
+	theme: Theme,
+	frame: EntryFrame,
+): string[] {
+	const paint = (text: string) => theme.fg("dim", text);
+	const rule = (label?: string, at: "left" | "right" = "left") => {
+		const cell = label ? ` ${truncateToWidth(label, Math.max(1, width - 6), "…")} ` : "";
+		const fill = Math.max(1, width - 2 - visibleWidth(cell));
+		return at === "left"
+			? paint(LINE.h) + cell + paint(LINE.h.repeat(fill + 1))
+			: paint(LINE.h.repeat(fill + 1)) + cell + paint(LINE.h);
+	};
+	const inner = Math.max(1, width - 2);
+	const lines = body.map((line) =>
+		line === CHANGES_CUT
+			? paint(LINE.h.repeat(width))
+			: `  ${visibleWidth(line) > inner ? truncateToWidth(line, inner, "") : line}`,
+	);
+	return [
+		rule(frame.top),
+		...lines,
+		...(frame.bottom === undefined ? [] : [rule(frame.bottom, "right")]),
+	];
 }

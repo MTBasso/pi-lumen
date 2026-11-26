@@ -339,8 +339,7 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 			const time = paint.role(role, stopwatch(run.elapsedMs));
 			const lead = run.running ? time : `${paint.dim("answered in ")}${time}`;
 			const calls = run.requests <= 1 ? "" : paint.dim(`  ${run.requests} calls`);
-			const cost =
-				run.running || run.cost === 0 ? "" : `  ${paint.money(run.cost, money(run.cost))}`;
+			const cost = ""; // Local: the price is not shown, only the time.
 			return { text: `${icon}${lead}${calls}${cost}`, compact: `${icon}${time}` };
 		},
 	},
