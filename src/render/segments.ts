@@ -110,10 +110,11 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 		render: ({ snapshot, glyphs, paint, options }) => {
 			if (snapshot.cwd === "") return undefined;
 			const full = shortenPath(snapshot.cwd, snapshot.home, options.pathLength);
-			const icon = mark(glyphs.folder, paint, "path");
+			// Local: same grey as the input frame.
+			const icon = glyphs.folder === "" ? "" : `${paint.dim(glyphs.folder)} `;
 			return {
-				text: `${icon}${paint.role("path", full)}`,
-				compact: `${icon}${paint.role("path", basename(snapshot.cwd))}`,
+				text: `${icon}${paint.dim(full)}`,
+				compact: `${icon}${paint.dim(basename(snapshot.cwd))}`,
 			};
 		},
 	},
@@ -123,11 +124,11 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 			"the git branch: ↑ commits ahead, ↓ behind, + staged, ~ modified, ? untracked, ! conflicts, then stashes",
 		render: ({ snapshot, glyphs, paint }) => {
 			if (snapshot.branch === null) return undefined;
-			const icon = mark(glyphs.branch, paint, "branch");
+			const icon = glyphs.branch === "" ? "" : `${paint.dim(glyphs.branch)} `;
 			const detached = snapshot.branch === "detached";
 			const name = detached
 				? paint.role("behind", "detached")
-				: paint.role("branch", fitWidth(snapshot.branch, 32, glyphs.ellipsis));
+				: paint.dim(fitWidth(snapshot.branch, 32, glyphs.ellipsis));
 			const git = snapshot.git;
 			if (git === undefined) return { text: `${icon}${name}` };
 
@@ -285,9 +286,7 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 		render: ({ snapshot, glyphs, paint, options }) => {
 			const context = snapshot.context;
 			if (context === undefined) return undefined;
-			const glyph =
-				glyphs.context === "" ? "" : `${paint.stress(context.percent, glyphs.context)} `;
-			const icon = `${glyph}${word(options, glyphs.context === "ctx" ? "" : "ctx", paint)}`;
+			const icon = ""; // Local: no "ctx" label or glyph; the gauge speaks for itself.
 			const value = paint.stress(context.percent, percent(context.percent));
 			// Local: same ━/─ gauge as the quota windows in the footer.
 			const total = 6;
