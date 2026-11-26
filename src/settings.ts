@@ -63,7 +63,7 @@ export const icons = setting<IconMode>({
 
 export const frame = setting<FrameStyle | "off">({
 	id: "look.frame.style",
-	default: "rounded",
+	default: "line",
 	decoder: literal("rounded", "square", "heavy", "line", "off"),
 	project: true,
 	ui: {
