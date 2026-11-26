@@ -23,6 +23,9 @@ const BOTTOM = "\u0000look:bottom\u0000";
 const INVERTED_CELL = /\x1b\[7m([\s\S]*?)\x1b\[0m/;
 const MIN_WIDTH = 24;
 const LEAD_MIN = 10;
+const DONE_MS = 4000;
+const BLUE = "\x1b[38;2;0;145;255m";
+const GREEN = "\x1b[38;2;48;209;88m";
 
 const CURSOR_SEQUENCES: Record<CursorStyle, string> = {
 	block: "\x1b[0 q",
@@ -37,6 +40,8 @@ export class LookEditor extends CustomEditor {
 	#hiddenAbove = 0;
 	#hiddenBelow = 0;
 	#inset = 0;
+	#wasWorking = false;
+	#doneAt = 0;
 
 	constructor(
 		tui: TUI,
@@ -121,8 +126,16 @@ export class LookEditor extends CustomEditor {
 		// Local: the frame is quiet at rest and takes pi's border colour only while the agent works.
 		const resting = this.#screen.paint();
 		const working = snapshot.run?.running === true;
+		// Blue while the agent works, green for a few seconds once it finishes, then grey again.
+		if (this.#wasWorking && !working) {
+			this.#doneAt = Date.now();
+			setTimeout(() => this.tui.requestRender(), DONE_MS + 50).unref?.();
+		}
+		this.#wasWorking = working;
+		const finished = !working && Date.now() - this.#doneAt < DONE_MS;
+		const tint = working ? BLUE : finished ? GREEN : undefined;
 		const paint = this.#screen.paint((text) =>
-			working ? this.borderColor(text) : resting.dim(text),
+			tint === undefined ? resting.dim(text) : `${tint}${text}\x1b[39m`,
 		);
 		const separator = paint.dim(this.#screen.separator());
 		const pieces = (name: SlotName): Piece[] => slotPieces(this.#screen, name, snapshot, paint);
