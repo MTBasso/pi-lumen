@@ -4,6 +4,12 @@ import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 export interface Piece {
 	text: string;
 	compact?: string | undefined;
+	/**
+	 * Cumulative shrink steps, applied to every piece together as the line runs
+	 * out of room: `stages[0]` is stage 1, and so on. "" drops the piece; a stage
+	 * left undefined keeps the previous text.
+	 */
+	stages?: readonly (string | undefined)[] | undefined;
 	priority: number;
 	/** When it is alone on the line. */
 	shrink?: (width: number) => string;
@@ -34,9 +40,21 @@ export function fitRegions(
 	const byPriority = slots.toSorted((a, b) => a.piece.priority - b.piece.priority);
 	const measure = (): number => measureRegions(regions.length, slots, options);
 
+	const stageCount = Math.max(0, ...slots.map((slot) => slot.piece.stages?.length ?? 0));
+	for (let stage = 0; stage < stageCount; stage++) {
+		if (measure() <= width) break;
+		for (const slot of slots) {
+			const next = slot.piece.stages?.[stage];
+			if (next === undefined) continue;
+			if (next === "") slot.dropped = true;
+			else slot.text = next;
+		}
+	}
+
 	for (const slot of byPriority) {
 		if (measure() <= width) break;
-		if (slot.piece.compact !== undefined) slot.text = slot.piece.compact;
+		const compact = slot.piece.compact;
+		if (compact !== undefined && visibleWidth(compact) < visibleWidth(slot.text)) slot.text = compact;
 	}
 
 	for (const slot of byPriority) {

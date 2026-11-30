@@ -250,7 +250,9 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 			if (snapshot.model === undefined) return { text: `${icon}${paint.dim("no model")}` };
 			const name = paint.bold(paint.role("model", snapshot.model.name));
 			// Local: icon + model name only; provider and account live in the quota gauge.
-			return { text: `${icon}${name}` };
+			// Narrowest stage: "Claude Sonnet 5.5" becomes "Sonnet 5.5".
+			const short = paint.bold(paint.role("model", snapshot.model.name.replace(/^Claude\s+/i, "")));
+			return { text: `${icon}${name}`, stages: [undefined, undefined, undefined, `${icon}${short}`] };
 		},
 	},
 	quota: {
@@ -277,7 +279,8 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 				index <= reached ? paint.effort(step, "━") : paint.dim("─"),
 			).join("");
 			const label = level === "off" ? paint.dim(level) : paint.effort(level, level);
-			return { text: `${meter} ${label}`, compact: meter };
+			// Narrow: the gauge goes first, then the word.
+			return { text: `${meter} ${label}`, compact: meter, stages: [label, label, ""] };
 		},
 	},
 	context: {
@@ -500,9 +503,11 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 				.map(([, text]) => unboxStatus(text));
 			if (texts.length === 0) return undefined;
 			const icon = "";
+			const text = `${icon}${texts.join("  ")}`;
 			return {
-				text: `${icon}${texts.join("  ")}`,
+				text,
 				compact: `${icon}${texts[0] ?? ""}`,
+				stages: [bareWarning(text)],
 			};
 		},
 	},
@@ -559,7 +564,19 @@ export function renderSegments(ids: readonly SegmentId[], input: SegmentInput): 
 			const key = id.slice(STATUS_PREFIX.length);
 			const raw = input.snapshot.statuses.get(key);
 			const text = raw !== undefined && key === "multi-account-quota" ? restyleQuota(raw, input.paint) : raw === undefined ? raw : unboxStatus(raw);
-			return text === undefined ? [] : [{ text, priority: STATUS_PRIORITY }];
+			if (text === undefined) return [];
+			if (key === "multi-account-quota" && raw !== undefined) {
+				return [
+					{
+						text,
+						priority: STATUS_PRIORITY,
+						stages: [
+							restyleQuota(raw, input.paint, { times: false }),
+						],
+					},
+				];
+			}
+			return [{ text, priority: STATUS_PRIORITY, stages: [bareWarning(text)] }];
 		}
 		const segment = SEGMENTS[id as BuiltinSegment];
 		const rendered = segment.render(input);
@@ -652,30 +669,43 @@ const ANSI = /\x1b\[[0-9;]*m/g;
 
 /**
  * Local: pi-multi-account sends `Claude A2 | 5h 83% left/3h37m | 7d 54% left/2d21h | +3 ready`
- * as one pre-coloured string. Redraw it as `A2  5h ━━━━━─ 83% ↻3h37m  7d …  +3 spare`; anything
- * that does not parse (another provider family) is passed through untouched.
+ * as one pre-coloured string, already for the active account. Redraw it compactly as % USED
+ * (to match the usage rings and `agent-usage-show`, which say used, not left):
+ * `A2  5h 17% ↻3h37m  wk 46%`. Only the 5h window carries its reset time. Bars are off by
+ * default (`bars: true` brings the gauge back). Anything that does not parse (another
+ * provider family) is passed through untouched.
  */
-export function restyleQuota(raw: string, paint: Paint): string {
+export function restyleQuota(
+	raw: string,
+	paint: Paint,
+	show: { bars?: boolean; times?: boolean } = {},
+): string {
+	const bars = show.bars ?? false;
+	const times = show.times ?? true;
 	const parts = raw.replace(ANSI, "").split(" | ").map((part) => part.trim());
 	if (parts.length < 2) return raw;
 	const account = (parts[0] ?? "").split(/\s+/).at(-1) ?? "";
 	const windows: string[] = [];
-	const rest: string[] = [];
 	for (const part of parts.slice(1)) {
 		const match = /^(\S+) (\d+)% left(?:\/(\S+))?$/.exec(part);
-		if (match === null) {
-			rest.push(part);
-			continue;
-		}
+		if (match === null) continue; // Local: the "+N ready" tail is dropped.
 		const left = Number(match[2]);
 		const used = 100 - left;
 		const cells = 6;
-		const filled = Math.max(0, Math.min(cells, Math.round((left / 100) * cells)));
-		const bar = `${paint.stress(used, "━".repeat(filled))}${paint.dim("─".repeat(cells - filled))}`;
-		const reset = match[3] === undefined ? "" : ` ${paint.muted(`↻${match[3]}`)}`;
-		windows.push(`${paint.dim(match[1] ?? "")} ${bar} ${paint.stress(used, `${left}%`)}${reset}`);
+		const filled = Math.max(0, Math.min(cells, Math.round((used / 100) * cells)));
+		const bar = `${paint.stress(used, "\u2501".repeat(filled))}${paint.dim("\u2500".repeat(cells - filled))}`;
+		const label = match[1] === "7d" ? "wk" : (match[1] ?? "");
+		const reset =
+			match[3] === undefined || !times || windows.length > 0 ? "" : ` ${paint.muted(`\u21bb${match[3]}`)}`;
+		const gauge = bars ? `${bar} ` : "";
+		windows.push(`${paint.dim(label)} ${gauge}${paint.stress(used, `${used}%`)}${reset}`);
 	}
 	if (windows.length === 0) return raw;
-	void rest; // Local: the "+N spare" tail is dropped.
 	return [paint.dim(account), ...windows].filter((x) => x !== "").join("  ");
+}
+
+/** `⚠ YOLO` becomes `⚠`: the mark stays, the word goes. */
+function bareWarning(text: string): string | undefined {
+	const bare = text.replace(/(⚠)[ \u00a0]*(?:YOLO|BG OFF)/, "$1");
+	return bare === text ? undefined : bare;
 }
