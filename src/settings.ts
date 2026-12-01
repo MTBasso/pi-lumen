@@ -88,4 +88,16 @@ export const userFrame = setting({
 	},
 });
 
-export const LOOK_SETTINGS = [icons, frame, userFrame];
+export const timestamps = setting({
+	id: "look.timestamps",
+	default: true,
+	decoder: boolean,
+	ui: {
+		section: "Appearance",
+		label: "Message times",
+		description:
+			"The time on your messages' top edge and on the assistant's replies. The date is added for another day.",
+	},
+});
+
+export const LOOK_SETTINGS = [icons, frame, userFrame, timestamps];

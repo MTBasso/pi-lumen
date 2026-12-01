@@ -2,6 +2,7 @@
 // drawing them, so this wraps each component's render.
 import { CHANGES_CUT, CHANGES_X, type EntryFrame, GLYPH, LINE } from "@adeildo/pi-kit";
 import {
+	AssistantMessageComponent,
 	BashExecutionComponent,
 	BranchSummaryMessageComponent,
 	CompactionSummaryMessageComponent,
@@ -17,7 +18,7 @@ import { isBlank } from "./tool-frame.ts";
 
 /** Undefined leaves pi's entries as they are. `from` names the client a prompt came from. */
 export type EntryPaint = () =>
-	| { theme: Theme; set: IconSet; you: boolean; from?: (text: string) => string | undefined }
+	| { theme: Theme; set: IconSet; you: boolean; stamps?: boolean; from?: (text: string) => string | undefined }
 	| undefined;
 
 const YOU: Readonly<Record<IconSet, string>> = {
@@ -52,8 +53,9 @@ export function framePiEntries(source: EntryPaint): void {
 	if (installed) return;
 	installed = true;
 	wrap(UserMessageComponent, (self, look) =>
-		look.you ? youFrame(look, fromOf(self, look)) : undefined,
+		look.you ? youFrame(look, fromOf(self, look), stampOf(self, look)) : undefined,
 	);
+	stampAssistant();
 	wrap(CompactionSummaryMessageComponent, (_self, look) => pi(look, "compacted"));
 	wrap(BranchSummaryMessageComponent, (_self, look) => pi(look, "branch summary"));
 	wrap(SkillInvocationMessageComponent, (_self, look) => ({
@@ -78,10 +80,72 @@ function fromOf(self: object, look: Paint): string | undefined {
 	return sentFrom.get(self);
 }
 
-function youFrame(look: Paint, from: string | undefined): Framing {
+function youFrame(look: Paint, from: string | undefined, stamp: string | undefined): Framing {
 	const you = `${look.theme.fg("accent", YOU[look.set])} ${look.theme.fg("muted", "you")}`;
-	const top = from === undefined ? you : `${you} ${look.theme.fg("dim", `from ${from}`)}`;
+	const named = from === undefined ? you : `${you} ${look.theme.fg("dim", `from ${from}`)}`;
+	const top = stamp === undefined ? named : `${named} ${look.theme.fg("dim", stamp)}`;
 	return { top, color: "accent" };
+}
+
+/** `13:10` today, `Nov 28 13:10` another day. */
+export function clock(at: number, now = Date.now()): string {
+	const when = new Date(at);
+	const time = `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
+	if (when.toDateString() === new Date(now).toDateString()) return time;
+	const month = when.toLocaleString("en-US", { month: "short" });
+	return `${month} ${when.getDate()} ${time}`;
+}
+
+/** A prompt pi drew live has no stored time yet; the first draw is when it was sent. */
+const firstSeen = new WeakMap<object, number>();
+
+function timeOf(self: object, own: number | undefined): number {
+	if (own !== undefined && Number.isFinite(own)) return own;
+	const known = firstSeen.get(self);
+	if (known !== undefined) return known;
+	const now = Date.now();
+	firstSeen.set(self, now);
+	return now;
+}
+
+function stampOf(self: object, look: Paint): string | undefined {
+	if (look.stamps === false) return undefined;
+	const stored = (self as { timestamp?: string }).timestamp;
+	const parsed = stored === undefined ? Number.NaN : Date.parse(stored);
+	return clock(timeOf(self, Number.isNaN(parsed) ? undefined : parsed));
+}
+
+interface Spoken {
+	timestamp?: string;
+	lastMessage?: { timestamp?: number; content?: Array<{ type?: string; text?: string }> };
+}
+const stamped = new WeakMap<object, { source: readonly string[]; width: number; text: string; lines: string[] }>();
+
+/** The assistant's reply has no frame, so its time sits right-aligned in the blank row above it. */
+function stampAssistant(): void {
+	const prototype = AssistantMessageComponent.prototype as unknown as {
+		render: (width: number) => readonly string[];
+	};
+	const own = prototype.render;
+	prototype.render = function render(this: object, width: number) {
+		const lines = own.call(this, width);
+		const look = paint();
+		const message = (this as Spoken).lastMessage;
+		const spoken = message?.content?.some((part) => part.type === "text" && part.text?.trim());
+		if (look === undefined || look.stamps === false || !spoken || lines.length < 2) return lines;
+		const first = lines[0] ?? "";
+		if (visibleWidth(stripTerminalSequences(first)) > 0) return lines;
+		const stored = Date.parse((this as Spoken).timestamp ?? "");
+		const text = clock(timeOf(this, message?.timestamp ?? (Number.isNaN(stored) ? undefined : stored)));
+		const known = stamped.get(this);
+		if (known?.source === lines && known.width === width && known.text === text) return known.lines;
+		const label = look.theme.fg("dim", text);
+		const gap = Math.max(1, width - visibleWidth(text) - 1);
+		const copy = [...lines];
+		copy[0] = `${first}${" ".repeat(gap)}${label}`;
+		stamped.set(this, { source: lines, width, text, lines: copy });
+		return copy;
+	};
 }
 
 function pi(look: Paint, what: string): Framing {

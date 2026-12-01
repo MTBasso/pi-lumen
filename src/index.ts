@@ -47,6 +47,7 @@ import {
 	SEPARATOR,
 	SLOTS,
 	userFrame,
+	timestamps,
 } from "./settings.ts";
 import { applyCursor, LookEditor } from "./ui/editor.ts";
 import { FooterComponent, StripComponent } from "./ui/footer.ts";
@@ -57,6 +58,7 @@ import { framePiEntries } from "./ui/pi-entries.ts";
 import { frameQueue } from "./ui/queue.ts";
 import type { Screen, SlotName } from "./ui/screen.ts";
 import { registerToolFrames } from "./ui/tool-frame.ts";
+import { restoreTask, taskTool } from "./ui/task.ts";
 import { type Activity, describe, draftedTool } from "./ui/working.ts";
 import { SessionView } from "./view/view.ts";
 
@@ -80,6 +82,9 @@ interface Live {
 	ticker: ReturnType<typeof setInterval> | undefined;
 	frame: Snapshot | undefined;
 	activity: string | undefined;
+	/** What the agent says it is working on; replaces the activity word on the working line. */
+	task: string | undefined;
+	lastActivity: Activity | undefined;
 }
 
 export const look = defineFeature({
@@ -102,7 +107,15 @@ export const look = defineFeature({
 			ticker: undefined,
 			frame: undefined,
 			activity: undefined,
+			task: undefined,
+			lastActivity: undefined,
 		};
+		scope.registerTool(
+			taskTool((task) => {
+				live.task = task;
+				setActivity(live, live.lastActivity ?? { kind: "waiting" });
+			}),
+		);
 
 		const glyphs = glyphsOf(() => icons.get(scope));
 		const screen = createScreen(scope, live, reader, telemetry, glyphs);
@@ -113,6 +126,7 @@ export const look = defineFeature({
 				theme: live.ctx.ui.theme,
 				set: glyphs().set,
 				you: userFrame.get(scope),
+				stamps: timestamps.get(scope),
 				from: (text: string) => PROMPT_FROM.current(scope, text)?.name,
 			};
 		});
@@ -149,6 +163,7 @@ export const look = defineFeature({
 
 		scope.onSessionStart((ctx) => {
 			live.ctx = ctx;
+			live.task = restoreTask(ctx);
 			telemetry.reset();
 			void probeGit(live);
 			if (ctx.mode !== "tui") return;
@@ -468,7 +483,8 @@ function loadedCounts(pi: ExtensionAPI): LoadedCounts {
 }
 
 function setActivity(live: Live, activity: Activity): void {
-	const message = describe(activity);
+	live.lastActivity = activity;
+	const message = live.task ?? describe(activity);
 	if (message === live.activity) return;
 	live.activity = message;
 	live.ctx?.ui.setWorkingMessage(message);
