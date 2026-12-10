@@ -3,6 +3,7 @@ import { type Component, type TUI, visibleWidth } from "@earendil-works/pi-tui";
 
 import { fitLine, fitRegions, type Piece } from "../render/fit.ts";
 import type { Paint } from "../render/paint.ts";
+import { paneFocused } from "./focus.ts";
 import { type Screen, type SlotName, slotPieces } from "./screen.ts";
 
 const GAP = 3;
@@ -13,7 +14,7 @@ const REDRAW_MS = 100;
 
 /** Kept per width and screen revision, since the transcript redraws on every keystroke. */
 class KeptDrawing {
-	#drawn: { width: number; revision: number; at: number; lines: string[] } | undefined;
+	#drawn: { width: number; revision: number; focused: boolean; at: number; lines: string[] } | undefined;
 
 	constructor(
 		private readonly screen: Screen,
@@ -28,11 +29,12 @@ class KeptDrawing {
 			drawn !== undefined &&
 			drawn.width === width &&
 			drawn.revision === revision &&
+			drawn.focused === paneFocused() &&
 			now - drawn.at < REDRAW_MS
 		)
 			return drawn.lines;
 		const lines = this.draw(width);
-		this.#drawn = { width, revision, at: now, lines };
+		this.#drawn = { width, revision, focused: paneFocused(), at: now, lines };
 		return lines;
 	}
 
@@ -64,7 +66,15 @@ export class StripComponent implements Component {
 	}
 
 	#draw(width: number): string[] {
-		const screen = this.#screen;
+		// An unfocused pane shows this row inside the editor's rows instead (see `idleRows`).
+		if (!paneFocused()) return [];
+		return stripLines(this.#screen, width);
+	}
+}
+
+/** The strip: one line, or two when the right side does not fit beside it. */
+export function stripLines(screen: Screen, width: number): string[] {
+	{
 		const indent = indentOf(screen);
 		const room = width - indent * 2;
 		const pad = (line: string) => (line === "" ? "" : `${" ".repeat(indent)}${line}`);
@@ -129,7 +139,9 @@ export class FooterComponent implements Component {
 		lines.push(spread(screen, "below", "belowRight", room));
 
 		const kept = lines.filter((line) => line !== "").map((line) => `${pad}${line}`);
-		return kept.length === 0 ? [""] : kept;
+		// Inside a frame the bottom hairline carries these slots; no row is left over for a footer.
+		if (kept.length === 0) return screen.frameStyle() === "off" ? [""] : [];
+		return kept;
 	}
 
 	dispose(): void {

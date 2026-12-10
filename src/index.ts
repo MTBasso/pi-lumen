@@ -50,6 +50,7 @@ import {
 	timestamps,
 } from "./settings.ts";
 import { applyCursor, LookEditor } from "./ui/editor.ts";
+import { stopPaneFocus, trackPaneFocus } from "./ui/focus.ts";
 import { FooterComponent, StripComponent } from "./ui/footer.ts";
 import { DOT_WAVE } from "./render/tools.ts";
 import { HARNESS_VERSION, HeaderComponent, type LoadedCounts } from "./ui/header.ts";
@@ -215,6 +216,7 @@ export const look = defineFeature({
 
 		scope.onShutdown(() => {
 			stopTicking(live);
+			stopPaneFocus();
 			const ctx = live.ctx;
 			if (ctx?.mode === "tui") {
 				ctx.ui.setFooter(undefined);
@@ -437,6 +439,7 @@ function installEditor(
 	ctx.ui.setEditorComponent((tui, theme, keybindings) => {
 		live.tui = tui;
 		applyCursor(tui, cursor);
+		trackPaneFocus(ctx, tui);
 		return new LookEditor(tui, theme, keybindings, screen);
 	});
 }
