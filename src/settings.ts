@@ -19,16 +19,15 @@ export const strip: readonly SegmentId[] = ["elapsed"];
 export const stripRight: readonly SegmentId[] = ["peers"];
 /** After the working spinner on the editor's top edge. */
 export const topLeft: readonly SegmentId[] = ["branch", "path"];
-/** Where you are. */
-export const topRight: readonly SegmentId[] = [];
-/** How what you type is handled, and who does the work. */
-export const bottomLeft: readonly SegmentId[] = [];
-/** How full the context is. */
-export const bottomRight: readonly SegmentId[] = ["context"];
-/** Speed, a cache warning when it matters, and what other packages report. */
-export const below: readonly SegmentId[] = ["model", "effort", "cache", "statuses"];
-/** The plan's quota: what each window spent, and when it resets. */
-export const belowRight: readonly SegmentId[] = ["status:multi-account-quota", "quota"];
+/** How full the context is, at the right of the top hairline. */
+export const topRight: readonly SegmentId[] = ["context"];
+/** The bottom hairline, left: who does the work (account, model, effort), a cache warning, what other packages report. */
+export const bottomLeft: readonly SegmentId[] = ["model", "effort", "cache", "statuses"];
+/** The bottom hairline, right: the plan's quota, what each window spent and when it resets. */
+export const bottomRight: readonly SegmentId[] = ["status:multi-account-quota", "quota"];
+/** The footer row under the frame; the bottom hairline carries it now, so it is empty. */
+export const below: readonly SegmentId[] = [];
+export const belowRight: readonly SegmentId[] = [];
 
 /** The docs fixture draws with the same map. */
 export const SLOTS: Record<SlotName, readonly SegmentId[]> = {

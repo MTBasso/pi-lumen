@@ -10,6 +10,8 @@ import {
 } from "@earendil-works/pi-tui";
 
 import type { Piece } from "../render/fit.ts";
+import { paneFocused } from "./focus.ts";
+import { stripLines } from "./footer.ts";
 import { BOXES, border } from "../render/frame.ts";
 import type { CursorStyle } from "../settings.ts";
 import { type Screen, type SlotName, slotPieces } from "./screen.ts";
@@ -146,9 +148,14 @@ export class LookEditor extends CustomEditor {
 		const right = style === "line" ? "" : ` ${paint.frame(box.vertical)}`;
 		const result: string[] = [];
 		let inside = false;
+		// Not the focused pane: drop the input rows, and put the strip above the top border so the three rows pi reserves are all useful.
+		const showInput = paneFocused();
 
 		for (const line of lines) {
 			if (line === TOP) {
+				// Pi keeps three rows for the editor, so an unfocused pane fills them with what is
+				// worth reading (strip, top border, model and context) rather than empty rows.
+				if (!showInput) result.push(stripLines(this.#screen, width)[0] ?? "");
 				const lead =
 					this.#indicator === undefined ? undefined : (budget: number) => this.#lead(budget);
 				result.push(
@@ -176,6 +183,7 @@ export class LookEditor extends CustomEditor {
 				);
 				inside = false;
 			} else if (inside) {
+				if (!showInput) continue;
 				const text = this.#screen.decorate(cursor === "block" ? line : withoutSoftwareCursor(line));
 				result.push(`${left}${fill(text, inner)}${right}`);
 			} else {

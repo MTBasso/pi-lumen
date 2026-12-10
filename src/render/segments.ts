@@ -19,7 +19,7 @@ import {
 	UNKNOWN,
 } from "./format.ts";
 import type { Glyphs } from "./glyphs.ts";
-import { EFFORT_LEVELS, type Paint, type Role } from "./paint.ts";
+import type { Paint, Role } from "./paint.ts";
 
 export const SEGMENT_IDS = [
 	"path",
@@ -248,11 +248,11 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 		render: ({ snapshot, glyphs, paint }) => {
 			const icon = mark(glyphs.model, paint, "provider");
 			if (snapshot.model === undefined) return { text: `${icon}${paint.dim("no model")}` };
-			const name = paint.bold(paint.role("model", snapshot.model.name));
-			// Local: icon + model name only; provider and account live in the quota gauge.
-			// Narrowest stage: "Claude Sonnet 5.5" becomes "Sonnet 5.5".
-			const short = paint.bold(paint.role("model", snapshot.model.name.replace(/^Claude\s+/i, "")));
-			return { text: `${icon}${name}`, stages: [undefined, undefined, undefined, `${icon}${short}`] };
+			// Local: no "Claude" prefix, and the account (A1, A2) leads, since the quota no longer names it.
+			const name = paint.bold(paint.role("model", snapshot.model.name.replace(/^Claude\s+/i, "")));
+			const tag = accountTag(snapshot.statuses.get("multi-account-quota"));
+			const lead = tag === undefined ? "" : `${paint.dim(tag)} `;
+			return { text: `${lead}${icon}${name}`, stages: [undefined, undefined, undefined, `${icon}${name}`] };
 		},
 	},
 	quota: {
@@ -273,14 +273,9 @@ export const SEGMENTS: Record<BuiltinSegment, Segment> = {
 		render: ({ snapshot, paint }) => {
 			if (snapshot.model?.reasoning !== true) return undefined;
 			const level = snapshot.thinking ?? "off";
-			const reached = EFFORT_LEVELS.indexOf(level as (typeof EFFORT_LEVELS)[number]);
-			// Local: same ━/─ gauge as quota and context, warming with the level.
-			const meter = EFFORT_LEVELS.map((step, index) =>
-				index <= reached ? paint.effort(step, "━") : paint.dim("─"),
-			).join("");
+					// Local: the word alone, warming with the level; no gauge.
 			const label = level === "off" ? paint.dim(level) : paint.effort(level, level);
-			// Narrow: the gauge goes first, then the word.
-			return { text: `${meter} ${label}`, compact: meter, stages: [label, label, ""] };
+			return { text: label };
 		},
 	},
 	context: {
@@ -678,7 +673,7 @@ const ANSI = /\x1b\[[0-9;]*m/g;
 export function restyleQuota(
 	raw: string,
 	paint: Paint,
-	show: { bars?: boolean; times?: boolean } = {},
+	show: { bars?: boolean; times?: boolean; account?: boolean } = {},
 ): string {
 	const bars = show.bars ?? false;
 	const times = show.times ?? true;
@@ -701,7 +696,19 @@ export function restyleQuota(
 		windows.push(`${paint.dim(label)} ${gauge}${paint.stress(used, `${used}%`)}${reset}`);
 	}
 	if (windows.length === 0) return raw;
-	return [paint.dim(account), ...windows].filter((x) => x !== "").join("  ");
+	return [show.account === true ? paint.dim(account) : "", ...windows].filter((x) => x !== "").join("  ");
+}
+
+/**
+ * Which account is serving: `A2` from `Claude A2 | …`, and `A1` when the first account carries no
+ * number (`Claude | …`). Undefined when there is no multi-account status to read.
+ */
+export function accountTag(raw: string | undefined): string | undefined {
+	if (raw === undefined) return undefined;
+	const head = (raw.replace(ANSI, "").split(" | ")[0] ?? "").trim();
+	const numbered = /\bA(\d+)\b/.exec(head);
+	if (numbered !== null) return `A${numbered[1]}`;
+	return /^claude$/i.test(head) ? "A1" : undefined;
 }
 
 /** `⚠ YOLO` becomes `⚠`: the mark stays, the word goes. */
